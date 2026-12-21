@@ -9,3 +9,12 @@ npm-debug.log
 # extras
 .eslintrc
 package-lock.json
+
+# repository tooling
+.github
+AGENTS.md
+CLAUDE.md
+CONTRIBUTING.md
+.trivyignore.yaml
+.yamllint.yml
+pack.json

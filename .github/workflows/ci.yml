@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: ci-node
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: npm ci (as the publish workflow runs it)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Syntax check of the bundles
+        run: |
+          node --check red5pro-sdk.min.js
+          node --input-type=module --check < red5pro-sdk.esm.min.js
+      - name: npm pack --dry-run
+        run: |
+          npm pack --dry-run --json > pack.json
+          jq -r '.[0].files[].path' pack.json | sort
+          for f in red5pro-sdk.min.js red5pro-sdk.esm.min.js index.d.ts red5pro-media.css package.json README.md LICENSE; do
+            jq -e --arg f "$f" '.[0].files | any(.path == $f)' pack.json > /dev/null || { echo "::error::$f is missing from the package"; exit 1; }
+          done
+          bad=$(jq -r '.[0].files[].path' pack.json | grep -E '^(\.github/|node_modules/|AGENTS\.md|CLAUDE\.md|CONTRIBUTING\.md|\.trivyignore\.yaml|\.yamllint\.yml|pack\.json)' || true)
+          if [ -n "$bad" ]; then echo "::error::Files that must not be published: $bad"; exit 1; fi
+
+  yaml:
+    name: ci-yaml
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: yamllint
+        run: pipx run yamllint==1.38.0 -f github .
+
+  actionlint:
+    name: ci-actionlint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color

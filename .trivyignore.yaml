@@ -1,0 +1,3 @@
+# Accepted HIGH/CRITICAL trivy findings. New findings fail the SAST job.
+# Every entry needs a statement. Remove an entry once it is fixed.
+vulnerabilities: []
